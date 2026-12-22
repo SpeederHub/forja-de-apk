@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Abertura do sistema (Android 12+): sem ícone/logo, só o fundo do app.
+         Se a abertura estiver desativada no projeto, é só um instante da cor
+         de fundo até o conteúdo aparecer — nada de tela com o ícone. -->
+    <style name="Theme.Forja" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/forja_splash_bg</item>
+        <item name="android:windowSplashScreenBackground">@color/forja_splash_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/forja_splash_icon</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
+    </style>
+</resources>

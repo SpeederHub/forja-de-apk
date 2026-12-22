@@ -1,0 +1,16 @@
+# builds e artefatos gerados
+build/
+dist/
+app/assets/template.apk
+app/assets/runtime-main.txt
+app/assets/runtime-receiver.txt
+
+# chaves de assinatura — nunca versionar
+.signing/
+*.keystore
+*.p12
+*.pem
+
+# ícones PNG gerados por tools/make-icons.py
+app/res/mipmap-*/ic_launcher.png
+runtime/res/mipmap-*/ic_launcher.png

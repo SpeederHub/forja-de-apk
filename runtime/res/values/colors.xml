@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cor placeholder: a Forja troca este valor no resources.arsc pela cor
+         de fundo/abertura escolhida no projeto, na hora de gerar o APK. -->
+    <color name="forja_splash_bg">#FF0F1E2D</color>
+</resources>
