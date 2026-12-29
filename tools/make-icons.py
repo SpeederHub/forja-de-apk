@@ -33,11 +33,19 @@ def icon(size: int) -> Image.Image:
 
 
 def main() -> None:
+    # Ícone da Forja: logo oficial em logo/forja-logo.png (bigorna + martelo
+    # + faísca, gerada a pedido do dono em 2026-12-28). O runtime mantém o
+    # ícone desenhado: app gerado usa o ícone do próprio projeto.
+    logo_path = ROOT / "logo" / "forja-logo.png"
+    logo = Image.open(logo_path).convert("RGB") if logo_path.exists() else None
     for module in ("app", "runtime"):
         for density, size in DENSITIES.items():
             target = ROOT / module / "res" / f"mipmap-{density}" / "ic_launcher.png"
             target.parent.mkdir(parents=True, exist_ok=True)
-            icon(size).save(target)
+            if module == "app" and logo is not None:
+                logo.resize((size, size), Image.LANCZOS).save(target)
+            else:
+                icon(size).save(target)
             print(target.relative_to(ROOT), size)
 
 

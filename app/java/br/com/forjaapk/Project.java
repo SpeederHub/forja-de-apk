@@ -28,9 +28,6 @@ final class Project {
     String sourceLabel = "";       // nome do ZIP/pasta/modelo importado
     int orientation = 1;           // 1 retrato, 0 paisagem, -1 automática
     boolean fullscreen;
-    boolean splash = true;
-    String splashText = "";
-    String splashColor = "#5B3DF5";
     boolean zoom = true;
     boolean desktop;
     boolean keepAwake;
@@ -54,15 +51,11 @@ final class Project {
     String navIcons = "auto";
     boolean cutout = true;
     boolean hideStatusBar;
-    // abertura (etapa 4)
-    int splashMs = 1200;
-    boolean splashShowName = true;
-    boolean hasSplashImage;
-    // menus (etapa 5)
+    // menus (etapa 4)
     String menuType = "none";      // none, bottom, drawer
     String menuItems = "Início | #home\nRecarregar | #reload\nVoltar | #back";
-    // webview (etapa 6)
-    boolean pullRefresh = true;
+    // webview (etapa 5)
+    boolean pullRefresh; // nasce desligado: em jogo/app, puxar recarrega sem querer
     boolean hideScrollbar;
     String externalMode = "browser"; // browser, inside
     boolean backTwice = true;
@@ -122,9 +115,6 @@ final class Project {
             json.put("sourceLabel", sourceLabel);
             json.put("orientation", orientation);
             json.put("fullscreen", fullscreen);
-            json.put("splash", splash);
-            json.put("splashText", splashText);
-            json.put("splashColor", splashColor);
             json.put("zoom", zoom);
             json.put("desktop", desktop);
             json.put("keepAwake", keepAwake);
@@ -146,9 +136,6 @@ final class Project {
             json.put("navIcons", navIcons);
             json.put("cutout", cutout);
             json.put("hideStatusBar", hideStatusBar);
-            json.put("splashMs", splashMs);
-            json.put("splashShowName", splashShowName);
-            json.put("hasSplashImage", hasSplashImage);
             json.put("menuType", menuType);
             json.put("menuItems", menuItems);
             json.put("pullRefresh", pullRefresh);
@@ -208,9 +195,6 @@ final class Project {
         p.sourceLabel = json.optString("sourceLabel", "");
         p.orientation = json.optInt("orientation", 1);
         p.fullscreen = json.optBoolean("fullscreen", false);
-        p.splash = json.optBoolean("splash", true);
-        p.splashText = json.optString("splashText", "");
-        p.splashColor = json.optString("splashColor", "#5B3DF5");
         p.zoom = json.optBoolean("zoom", true);
         p.desktop = json.optBoolean("desktop", false);
         p.keepAwake = json.optBoolean("keepAwake", false);
@@ -249,9 +233,7 @@ final class Project {
         p.progressBar = json.optBoolean("progressBar", true);
         p.cutout = json.optBoolean("cutout", true);
         p.hideStatusBar = json.optBoolean("hideStatusBar", false);
-        p.splashShowName = json.optBoolean("splashShowName", true);
-        p.hasSplashImage = json.optBoolean("hasSplashImage", false);
-        p.pullRefresh = json.optBoolean("pullRefresh", true);
+        p.pullRefresh = json.optBoolean("pullRefresh", false);
         p.hideScrollbar = json.optBoolean("hideScrollbar", false);
         p.backTwice = json.optBoolean("backTwice", true);
         p.edgeSwipe = json.optBoolean("edgeSwipe", false);
@@ -268,7 +250,6 @@ final class Project {
         p.autoVersionCode = json.optBoolean("autoVersionCode", true);
         p.statusOpacity = json.optInt("statusOpacity", 100);
         p.navOpacity = json.optInt("navOpacity", 100);
-        p.splashMs = json.optInt("splashMs", 1200);
         p.textZoom = json.optInt("textZoom", 100);
         p.createdAt = json.optLong("createdAt", 0);
         p.lastBuiltAt = json.optLong("lastBuiltAt", 0);

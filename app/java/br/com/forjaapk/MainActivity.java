@@ -63,7 +63,6 @@ public class MainActivity extends Activity {
     private static final int REQ_FOLDER = 103;
     private static final int REQ_ICON = 104;
     private static final int REQ_SAVE = 105;
-    private static final int REQ_SPLASH_IMAGE = 106;
     private static final int REQ_EXPORT_KEY = 107;
     private static final int REQ_IMPORT_KEY = 108;
     private static final int REQ_EXPORT_CERT = 109;
@@ -80,7 +79,7 @@ public class MainActivity extends Activity {
 
     // campos do passo atual do assistente
     private EditText nameInput, packageInput, versionNameInput, versionCodeInput, authorInput;
-    private EditText urlInput, splashTextInput;
+    private EditText urlInput;
     private EditText themeColorInput, statusColorInput, navColorInput, backgroundColorInput;
     private EditText darkBgColorInput, menuItemsInput, adTextInput, adUrlInput;
     private EditText purchaseLabelInput, purchaseUrlInput, reminderTimeInput;
@@ -374,7 +373,6 @@ public class MainActivity extends Activity {
         project.name = template.name;
         project.packageName = Project.packageFor(template.name);
         project.iconColor = template.color;
-        project.splashColor = template.color;
         project.sourceLabel = template.name;
         try {
             Store.writeText(new File(store.wwwDir(project), "index.html"), template.html);
@@ -403,7 +401,7 @@ public class MainActivity extends Activity {
         keyCard.addView(keyText, Ui.withTop(keyText, this, 8));
         TextView warning = Ui.text(this,
                 "Apps gerados com a mesma chave instalam por cima da versão anterior. "
-                        + "Salve um backup da chave exportável (.p12 com senha) na etapa 12 "
+                        + "Salve um backup da chave exportável (.p12 com senha) na etapa 11 "
                         + "de qualquer projeto: com ele, você continua atualizando seus "
                         + "apps mesmo trocando de celular.",
                 14, Ui.INK, false);
@@ -432,7 +430,7 @@ public class MainActivity extends Activity {
         LinearLayout aboutCard = Ui.card(this);
         aboutCard.addView(Ui.text(this, "Sobre", 17, Ui.INK, true));
         TextView about = Ui.text(this,
-                "Forja de APK v2.0.4\n\n"
+                "Forja de APK v2.0.8\n\n"
                         + "Gera APKs Android a partir de HTML, CSS e JS direto no aparelho: "
                         + "um template WebView enxuto recebe seu conteúdo, nome, ícone e "
                         + "pacote, e sai assinado com assinatura v2 — sem servidor, sem "
@@ -503,17 +501,17 @@ public class MainActivity extends Activity {
 
     private static final String[] STEP_NAMES = {"",
             "Nome, pacote e versão", "Conteúdo do app", "Cores, barras e orientação",
-            "Tela de abertura", "Menus de navegação", "Navegação",
+            "Menus de navegação", "Navegação",
             "O que seu app pode usar", "Anúncios", "Compras", "Notificações",
             "Avançado", "Formato, assinatura e exportação", "Revisar e gerar"};
     private static final String[] STEP_SHORT = {"",
-            "Info", "Conteúdo", "Tela", "Abertura", "Menus", "WebView", "Permissões",
+            "Info", "Conteúdo", "Tela", "Menus", "WebView", "Permissões",
             "Anúncios", "Compras", "Notificações", "Avançado", "Saída", "Resumo"};
 
     private void showWizard(int step) {
         wizardStep = step;
         nameInput = packageInput = versionNameInput = versionCodeInput = authorInput = null;
-        urlInput = splashTextInput = null;
+        urlInput = null;
         themeColorInput = statusColorInput = navColorInput = backgroundColorInput = null;
         darkBgColorInput = menuItemsInput = adTextInput = adUrlInput = null;
         purchaseLabelInput = purchaseUrlInput = reminderTimeInput = null;
@@ -532,7 +530,7 @@ public class MainActivity extends Activity {
         header.addView(back);
         LinearLayout titles = Ui.column(this);
         titles.addView(Ui.text(this, current.name, 21, Ui.INK, true));
-        titles.addView(Ui.text(this, "Etapa " + step + " de 13 • " + STEP_NAMES[step],
+        titles.addView(Ui.text(this, "Etapa " + step + " de 12 • " + STEP_NAMES[step],
                 13, Ui.MUTED, false));
         header.addView(titles, Ui.weight(1));
         Button previewButton = Ui.ghostButton(this, "▶");
@@ -553,12 +551,12 @@ public class MainActivity extends Activity {
         progressTrack.addView(progressFill, new LinearLayout.LayoutParams(
                 0, Ui.dp(this, 5), step));
         progressTrack.addView(new View(this), new LinearLayout.LayoutParams(
-                0, Ui.dp(this, 5), 13 - step));
+                0, Ui.dp(this, 5), 12 - step));
         page.addView(progressTrack, Ui.withTop(progressTrack, this, 12));
 
-        // chips das 13 etapas, roláveis como nos prints
+        // chips das 12 etapas, roláveis como nos prints
         LinearLayout chips = Ui.row(this);
-        for (int i = 1; i <= 13; i++) {
+        for (int i = 1; i <= 12; i++) {
             final int target = i;
             TextView chip = Ui.text(this, i + ". " + STEP_SHORT[i], 13,
                     target == step ? Color.WHITE : Ui.MUTED, true);
@@ -586,15 +584,14 @@ public class MainActivity extends Activity {
             case 1: wizardInfo(page); break;
             case 2: wizardContent(page); break;
             case 3: wizardScreen(page); break;
-            case 4: wizardSplash(page); break;
-            case 5: wizardMenus(page); break;
-            case 6: wizardWebView(page); break;
-            case 7: wizardPermissions(page); break;
-            case 8: wizardAds(page); break;
-            case 9: wizardPurchases(page); break;
-            case 10: wizardNotifications(page); break;
-            case 11: wizardAdvanced(page); break;
-            case 12: wizardOutput(page); break;
+            case 4: wizardMenus(page); break;
+            case 5: wizardWebView(page); break;
+            case 6: wizardPermissions(page); break;
+            case 7: wizardAds(page); break;
+            case 8: wizardPurchases(page); break;
+            case 9: wizardNotifications(page); break;
+            case 10: wizardAdvanced(page); break;
+            case 11: wizardOutput(page); break;
             default: wizardBuild(page);
         }
 
@@ -608,7 +605,7 @@ public class MainActivity extends Activity {
             });
             footer.addView(previous, Ui.weight(1));
         }
-        if (step < 13) {
+        if (step < 12) {
             Button next = Ui.primaryButton(this,
                     "Próximo: " + STEP_SHORT[step + 1] + " →");
             next.setOnClickListener(v -> {
@@ -647,9 +644,6 @@ public class MainActivity extends Activity {
         }
         if (authorInput != null) current.author = authorInput.getText().toString().trim();
         if (urlInput != null) current.url = urlInput.getText().toString().trim();
-        if (splashTextInput != null) {
-            current.splashText = splashTextInput.getText().toString().trim();
-        }
         if (themeColorInput != null) current.themeColor = text(themeColorInput, "#5B3DF5");
         if (statusColorInput != null) current.statusBarColor = text(statusColorInput, "");
         if (navColorInput != null) current.navBarColor = text(navColorInput, "");
@@ -1175,93 +1169,7 @@ public class MainActivity extends Activity {
         return 0;
     }
 
-    // ---------- etapa 4: abertura ----------
-
-    private void wizardSplash(LinearLayout page) {
-        LinearLayout card = Ui.card(this);
-        card.addView(Ui.text(this, "Abertura", 19, Ui.INK, true));
-        card.addView(Ui.toggleRow(this, "Tela de abertura",
-                "Mostra nome e cor enquanto o app carrega", current.splash, value -> {
-                    current.splash = value;
-                    store.save();
-                }));
-        card.addView(Ui.sliderRow(this, "Tempo mínimo da abertura",
-                current.splashMs, 0, 4000, " ms", value -> {
-                    current.splashMs = value;
-                    store.save();
-                }));
-        TextView label = Ui.label(this, "Texto da abertura");
-        card.addView(label, Ui.withTop(label, this, 10));
-        splashTextInput = Ui.input(this, current.name, current.splashText);
-        card.addView(splashTextInput, Ui.withTop(splashTextInput, this, 6));
-        card.addView(Ui.toggleRow(this, "Mostrar nome na abertura",
-                "Desligue para mostrar só a imagem/iniciais", current.splashShowName,
-                value -> {
-                    current.splashShowName = value;
-                    store.save();
-                }));
-        TextView colorLabel = Ui.label(this, "Cor da abertura");
-        card.addView(colorLabel, Ui.withTop(colorLabel, this, 10));
-        card.addView(colorSwatches(current.splashColor, color -> {
-            collectWizard();
-            current.splashColor = Ui.hex(color);
-            store.save();
-            showWizard(4);
-        }), Ui.withTop(card, this, 10));
-
-        LinearLayout imageRow = Ui.row(this);
-        Button pickImage = Ui.secondaryButton(this, current.hasSplashImage
-                ? "Trocar imagem da abertura" : "Usar imagem na abertura");
-        pickImage.setOnClickListener(v -> {
-            collectWizard();
-            store.save();
-            pickSplashImage();
-        });
-        imageRow.addView(pickImage, Ui.weight(1));
-        if (current.hasSplashImage) {
-            Button removeImage = Ui.ghostButton(this, "Remover");
-            removeImage.setOnClickListener(v -> {
-                current.hasSplashImage = false;
-                store.splashImageFile(current).delete();
-                store.save();
-                showWizard(4);
-            });
-            imageRow.addView(removeImage);
-        }
-        card.addView(imageRow, Ui.withTop(imageRow, this, 14));
-
-        LinearLayout preview = Ui.column(this);
-        preview.setGravity(Gravity.CENTER);
-        preview.setBackground(Ui.rounded(
-                Ui.parseColor(current.splashColor, Ui.PRIMARY), 16, this));
-        preview.setPadding(Ui.dp(this, 16), Ui.dp(this, 22), Ui.dp(this, 16), Ui.dp(this, 22));
-        if (current.hasSplashImage && store.splashImageFile(current).exists()) {
-            Bitmap bitmap = BitmapFactory.decodeFile(
-                    store.splashImageFile(current).getAbsolutePath());
-            if (bitmap != null) {
-                ImageView image = new ImageView(this);
-                image.setImageBitmap(bitmap);
-                image.setAdjustViewBounds(true);
-                preview.addView(image, new LinearLayout.LayoutParams(
-                        Ui.dp(this, 110), Ui.dp(this, 110)));
-            }
-        } else {
-            TextView initials = Ui.text(this, current.initials(), 34, Color.WHITE, true);
-            initials.setGravity(Gravity.CENTER);
-            preview.addView(initials);
-        }
-        if (current.splashShowName) {
-            TextView splashName = Ui.text(this,
-                    current.splashText.isEmpty() ? current.name : current.splashText,
-                    18, Color.WHITE, true);
-            splashName.setGravity(Gravity.CENTER);
-            preview.addView(splashName, Ui.withTop(splashName, this, 6));
-        }
-        card.addView(preview, Ui.withTop(preview, this, 14));
-        page.addView(card, Ui.withTop(card, this, 16));
-    }
-
-    // ---------- etapa 5: menus ----------
+    // ---------- etapa 4: menus ----------
 
     private void wizardMenus(LinearLayout page) {
         LinearLayout card = Ui.card(this);
@@ -1273,7 +1181,7 @@ public class MainActivity extends Activity {
                     collectWizard();
                     current.menuType = values[index];
                     store.save();
-                    showWizard(5);
+                    showWizard(4);
                 }));
         if (!"none".equals(current.menuType)) {
             TextView label = Ui.label(this, "Itens do menu (um por linha)");
@@ -1299,7 +1207,7 @@ public class MainActivity extends Activity {
         page.addView(card, Ui.withTop(card, this, 16));
     }
 
-    // ---------- etapa 6: webview ----------
+    // ---------- etapa 5: webview ----------
 
     private void wizardWebView(LinearLayout page) {
         LinearLayout card = Ui.card(this);
@@ -1368,7 +1276,7 @@ public class MainActivity extends Activity {
         page.addView(card, Ui.withTop(card, this, 16));
     }
 
-    // ---------- etapa 7: permissões ----------
+    // ---------- etapa 6: permissões ----------
 
     private void wizardPermissions(LinearLayout page) {
         LinearLayout card = Ui.card(this);
@@ -1396,7 +1304,7 @@ public class MainActivity extends Activity {
         page.addView(card, Ui.withTop(card, this, 16));
     }
 
-    // ---------- etapa 8: anúncios ----------
+    // ---------- etapa 7: anúncios ----------
 
     private void wizardAds(LinearLayout page) {
         LinearLayout card = Ui.card(this);
@@ -1405,7 +1313,7 @@ public class MainActivity extends Activity {
                 "Banner próprio: uma faixa com seu texto e link (sua loja, seu Pix, "
                         + "outro app seu). Anúncios de rede como AdMob exigem conta no "
                         + "Google e o SDK deles dentro do projeto — para isso, exporte o "
-                        + "projeto Gradle na etapa 12 e adicione o SDK no Android Studio.",
+                        + "projeto Gradle na etapa 11 e adicione o SDK no Android Studio.",
                 14, Ui.MUTED, false);
         card.addView(intro, Ui.withTop(intro, this, 6));
         card.addView(Ui.toggleRow(this, "Mostrar banner próprio",
@@ -1413,7 +1321,7 @@ public class MainActivity extends Activity {
                     collectWizard();
                     current.adEnabled = value;
                     store.save();
-                    showWizard(8);
+                    showWizard(7);
                 }));
         if (current.adEnabled) {
             TextView textLabel = Ui.label(this, "Texto do banner");
@@ -1436,7 +1344,7 @@ public class MainActivity extends Activity {
         page.addView(card, Ui.withTop(card, this, 16));
     }
 
-    // ---------- etapa 9: compras ----------
+    // ---------- etapa 8: compras ----------
 
     private void wizardPurchases(LinearLayout page) {
         LinearLayout card = Ui.card(this);
@@ -1446,7 +1354,7 @@ public class MainActivity extends Activity {
                         + "pagamento (Pix, Mercado Pago, sua loja). Compras dentro do app "
                         + "pela Google Play exigem conta de desenvolvedor e produtos "
                         + "cadastrados no Play Console — o caminho é o projeto Gradle "
-                        + "da etapa 12 com o Play Billing.",
+                        + "da etapa 11 com o Play Billing.",
                 14, Ui.MUTED, false);
         card.addView(intro, Ui.withTop(intro, this, 6));
         card.addView(Ui.toggleRow(this, "Mostrar botão de compra",
@@ -1455,7 +1363,7 @@ public class MainActivity extends Activity {
                     collectWizard();
                     current.purchaseEnabled = value;
                     store.save();
-                    showWizard(9);
+                    showWizard(8);
                 }));
         if (current.purchaseEnabled) {
             TextView labelLabel = Ui.label(this, "Texto do botão");
@@ -1470,7 +1378,7 @@ public class MainActivity extends Activity {
         page.addView(card, Ui.withTop(card, this, 16));
     }
 
-    // ---------- etapa 10: notificações ----------
+    // ---------- etapa 9: notificações ----------
 
     private void wizardNotifications(LinearLayout page) {
         LinearLayout card = Ui.card(this);
@@ -1493,7 +1401,7 @@ public class MainActivity extends Activity {
                     collectWizard();
                     current.reminderEnabled = value;
                     store.save();
-                    showWizard(10);
+                    showWizard(9);
                 }));
         if (current.reminderEnabled) {
             TextView timeLabel = Ui.label(this, "Horário (HH:MM)");
@@ -1510,14 +1418,14 @@ public class MainActivity extends Activity {
             card.addView(reminderBodyInput, Ui.withTop(reminderBodyInput, this, 6));
             TextView hint = Ui.text(this,
                     "Para o horário exato, marque também \"Lembretes no horário exato\" "
-                            + "na etapa 7. Sem ele, o Android pode atrasar alguns minutos.",
+                            + "na etapa 6. Sem ele, o Android pode atrasar alguns minutos.",
                     13, Ui.MUTED, false);
             card.addView(hint, Ui.withTop(hint, this, 10));
         }
         page.addView(card, Ui.withTop(card, this, 16));
     }
 
-    // ---------- etapa 11: avançado ----------
+    // ---------- etapa 10: avançado ----------
 
     private void wizardAdvanced(LinearLayout page) {
         LinearLayout card = Ui.card(this);
@@ -1572,7 +1480,7 @@ public class MainActivity extends Activity {
         page.addView(card, Ui.withTop(card, this, 16));
     }
 
-    // ---------- etapa 12: saída ----------
+    // ---------- etapa 11: saída ----------
 
     private void wizardOutput(LinearLayout page) {
         LinearLayout formatCard = Ui.card(this);
@@ -1618,7 +1526,7 @@ public class MainActivity extends Activity {
                     current.keyMode = keyValues[index];
                     current.keyModeSet = true;
                     store.save();
-                    showWizard(12);
+                    showWizard(11);
                 }));
         TextView keyHint = Ui.text(this, KeyManager.MODE_DEVICE.equals(current.keyMode)
                 ? "A chave fica no cofre do Android deste celular e não pode ser "
@@ -1735,9 +1643,6 @@ public class MainActivity extends Activity {
         String orientation = current.orientation >= 0 && current.orientation <= 2
                 ? orientationNames[current.orientation] : "Automática";
         addSummaryRow(table, "Tela", orientation + " • tema " + current.themeColor);
-        addSummaryRow(table, "Abertura", current.splash
-                ? "Ativada • mín. " + String.format(Locale.US, "%.1f", current.splashMs / 1000.0) + "s"
-                : "Desativada");
         addSummaryRow(table, "Menus", "none".equals(current.menuType) ? "Nenhum"
                 : "bottom".equals(current.menuType) ? "Barra inferior" : "Menu lateral");
         addSummaryRow(table, "Permissões", Permissions.summary(current));
@@ -1842,17 +1747,36 @@ public class MainActivity extends Activity {
                 store.save();
                 toast("Código da versão agora é " + current.versionCode
                         + ". Gere de novo quando quiser atualizar.");
-                showWizard(13);
+                showWizard(12);
             });
             result.addView(nextVersion, Ui.withTop(nextVersion, this, 6));
             page.addView(result, Ui.withTop(result, this, 16));
         }
     }
 
+        /**
+     * Sem tela branca na abertura: se a cor de fundo do projeto ainda é o
+     * branco padrão, detecta a cor real do HTML/CSS importado e adota ela
+     * (abertura do sistema, janela e WebView nascem nessa cor). Cor que o
+     * usuário escolheu na etapa Tela nunca é trocada.
+     * Retorna a cor detectada, ou null se nada mudou.
+     */
+    private String applyDetectedBackground(Project project, File wwwDir) {
+        if (wwwDir == null || !BackgroundColor.isDefaultWhite(project.backgroundColor)) {
+            return null;
+        }
+        String detected = BackgroundColor.detect(wwwDir, project.entry);
+        if (detected == null || BackgroundColor.isDefaultWhite(detected)) return null;
+        project.backgroundColor = detected;
+        store.save();
+        return detected;
+    }
+
     /** Configuração completa que vai dentro do APK gerado (assets/forja/config.json). */
     private JSONObject buildConfigJson(Project project) throws Exception {
         JSONObject config = new JSONObject();
         config.put("appName", project.name);
+        config.put("versionCode", project.versionCode);
         config.put("author", project.author);
         config.put("entry", project.entry);
         if (Project.SOURCE_URL.equals(project.sourceType)) {
@@ -1875,13 +1799,7 @@ public class MainActivity extends Activity {
         config.put("navIcons", project.navIcons);
         config.put("cutout", project.cutout);
         config.put("keepAwake", project.keepAwake);
-        // abertura
-        config.put("splash", project.splash);
-        config.put("splashText", project.splashText.isEmpty()
-                ? project.name : project.splashText);
-        config.put("splashColor", project.splashColor);
-        config.put("splashMs", project.splashMs);
-        config.put("splashShowName", project.splashShowName);
+        // sem tela de abertura: o app abre direto no conteúdo
         // menus
         config.put("menuType", project.menuType);
         config.put("menuItems", project.menuItems);
@@ -1930,19 +1848,22 @@ public class MainActivity extends Activity {
         List<String> errors = validate(current);
         if (!errors.isEmpty()) {
             toast(errors.get(0));
-            showWizard(13);
+            showWizard(12);
             return;
         }
         generating = true;
         buildLog.clear();
         buildLog.add("Preparando a forja...");
-        showWizard(13);
+        showWizard(12);
         final Project project = current;
         final int usedVersionCode = project.versionCode;
         new Thread(() -> {
             long start = System.currentTimeMillis();
             try {
                 File template = ensureTemplate();
+                File wwwDir = Project.SOURCE_URL.equals(project.sourceType)
+                        ? null : store.wwwDir(project);
+                String detectedBg = applyDetectedBackground(project, wwwDir);
                 JSONObject config = buildConfigJson(project);
 
                 String fileName = Project.slug(project.name)
@@ -1951,8 +1872,7 @@ public class MainActivity extends Activity {
 
                 ApkGenerator.Request request = new ApkGenerator.Request();
                 request.templateApk = template;
-                request.wwwDir = Project.SOURCE_URL.equals(project.sourceType)
-                        ? null : store.wwwDir(project);
+                request.wwwDir = wwwDir;
                 request.appName = project.name;
                 request.packageName = project.packageName;
                 request.versionName = project.versionName;
@@ -1966,18 +1886,7 @@ public class MainActivity extends Activity {
                 boolAttrs.put("application.allowBackup", project.allowBackup);
                 boolAttrs.put("application.hardwareAccelerated", project.hardwareAccel);
                 request.boolAttrs = boolAttrs;
-                request.splashBgArgb = Ui.parseColor(project.splash
-                        ? project.splashColor : project.backgroundColor, 0xFF17122B);
-                if (project.hasSplashImage && store.splashImageFile(project).exists()) {
-                    Bitmap bitmap = BitmapFactory.decodeFile(
-                            store.splashImageFile(project).getAbsolutePath());
-                    if (bitmap != null) {
-                        Bitmap scaled = Bitmap.createScaledBitmap(bitmap, 512, 512, true);
-                        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
-                        scaled.compress(Bitmap.CompressFormat.PNG, 100, png);
-                        request.splashPng = png.toByteArray();
-                    }
-                }
+                request.windowBgArgb = Ui.parseColor(project.backgroundColor, 0xFF17122B);
                 request.signingKey = KeyManager.privateKey(this, project.keyMode);
                 java.security.cert.Certificate cert =
                         KeyManager.certificate(this, project.keyMode);
@@ -1986,8 +1895,12 @@ public class MainActivity extends Activity {
                 request.outputApk = output;
                 request.log = message -> runOnUiThread(() -> {
                     buildLog.add(message);
-                    if ("wizard".equals(screen) && wizardStep == 13) showWizard(13);
+                    if ("wizard".equals(screen) && wizardStep == 12) showWizard(12);
                 });
+                if (detectedBg != null) {
+                    request.log.line("Fundo detectado do seu HTML: " + detectedBg
+                            + " (sem tela branca na abertura)");
+                }
                 long contentBytes = request.wwwDir == null
                         ? 0 : Importer.stats(request.wwwDir).bytes;
                 long free = Importer.freeBytes(output.getParentFile());
@@ -2012,14 +1925,14 @@ public class MainActivity extends Activity {
                     store.save();
                     buildLog.add("Tempo total: " + String.format(Locale.US, "%.1f", elapsed / 1000.0)
                             + " s • " + Store.formatSize(output.length()));
-                    showWizard(13);
+                    showWizard(12);
                     toast("APK pronto: " + output.getName());
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     generating = false;
                     buildLog.add("❌ Falhou: " + e.getMessage());
-                    showWizard(13);
+                    showWizard(12);
                     new AlertDialog.Builder(this)
                             .setTitle("Não consegui gerar o APK")
                             .setMessage(String.valueOf(e.getMessage()))
@@ -2127,38 +2040,6 @@ public class MainActivity extends Activity {
         startActivityForResult(intent, REQ_ICON);
     }
 
-    private void pickSplashImage() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("image/*");
-        startActivityForResult(intent, REQ_SPLASH_IMAGE);
-    }
-
-    private void importSplashImage(Uri uri) {
-        new Thread(() -> {
-            try (InputStream in = getContentResolver().openInputStream(uri)) {
-                Bitmap bitmap = BitmapFactory.decodeStream(in);
-                if (bitmap == null) throw new Exception("Não consegui ler essa imagem");
-                int size = Math.min(bitmap.getWidth(), bitmap.getHeight());
-                Bitmap square = Bitmap.createBitmap(bitmap,
-                        (bitmap.getWidth() - size) / 2, (bitmap.getHeight() - size) / 2,
-                        size, size);
-                store.projectDir(current).mkdirs();
-                try (OutputStream out = new FileOutputStream(store.splashImageFile(current))) {
-                    square.compress(Bitmap.CompressFormat.PNG, 100, out);
-                }
-                runOnUiThread(() -> {
-                    current.hasSplashImage = true;
-                    store.save();
-                    showWizard(4);
-                    toast("Imagem da abertura definida");
-                });
-            } catch (Exception e) {
-                runOnUiThread(() -> toast("Erro na imagem: " + e.getMessage()));
-            }
-        }).start();
-    }
-
     private void askKeyPassword(boolean exporting) {
         collectWizard();
         store.save();
@@ -2223,7 +2104,7 @@ public class MainActivity extends Activity {
                 KeyManager.importP12(this, buffer.toByteArray(), password);
                 runOnUiThread(() -> {
                     toast("Chave importada ✅");
-                    if ("wizard".equals(screen)) showWizard(12);
+                    if ("wizard".equals(screen)) showWizard(11);
                     else showSettings();
                 });
             } catch (Exception e) {
@@ -2287,11 +2168,12 @@ public class MainActivity extends Activity {
         AlertDialog dialog = progressDialog("Montando o projeto Gradle...");
         new Thread(() -> {
             try {
+                File wwwDir = Project.SOURCE_URL.equals(project.sourceType)
+                        ? null : store.wwwDir(project);
+                applyDetectedBackground(project, wwwDir);
                 String configJson = buildConfigJson(project).toString();
                 java.util.Map<String, byte[]> icons = IconMaker.pngsByDensity(
                         project, store.iconImageFile(project));
-                File wwwDir = Project.SOURCE_URL.equals(project.sourceType)
-                        ? null : store.wwwDir(project);
                 try (OutputStream out = getContentResolver().openOutputStream(uri)) {
                     GradleExporter.export(this, project, wwwDir, configJson, icons, out);
                 }
@@ -2337,9 +2219,6 @@ public class MainActivity extends Activity {
                 break;
             case REQ_SAVE:
                 if (data.getData() != null && pendingSave != null) saveCopy(data.getData());
-                break;
-            case REQ_SPLASH_IMAGE:
-                if (data.getData() != null) importSplashImage(data.getData());
                 break;
             case REQ_EXPORT_KEY:
                 if (data.getData() != null) {

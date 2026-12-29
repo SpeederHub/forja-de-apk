@@ -38,10 +38,6 @@ final class Store {
         return new File(projectDir(project), "icon.png");
     }
 
-    File splashImageFile(Project project) {
-        return new File(projectDir(project), "splash.png");
-    }
-
     File outputDir() {
         File dir = new File(context.getFilesDir(), "output");
         dir.mkdirs();

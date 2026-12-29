@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.zip.CRC32;
+import java.util.zip.CheckedInputStream;
 import java.util.zip.Deflater;
 
 /**
@@ -83,7 +84,7 @@ public final class ZipApkWriter {
             crc = c.getValue();
         }
 
-        @Override long size() throws IOException { measure(); return size; }
+        @Override long size() { return file.length(); }
         @Override long crc() throws IOException { measure(); return crc; }
         @Override InputStream open() throws IOException { return new FileInputStream(file); }
     }
@@ -144,7 +145,6 @@ public final class ZipApkWriter {
         Written w = new Written();
         w.entry = e;
         w.size = e.size();
-        w.crc = e.crc();
         w.localOffset = offset;
         if (w.size > 0xFFFFFFFFL || offset > 0xFFFFFFFFL) {
             throw new IOException("APK grande demais (limite de 4 GB)");
@@ -154,7 +154,9 @@ public final class ZipApkWriter {
         byte[] compressedBytes = null;
         File compressedFile = null;
         if (e.method == DEFLATED) {
-            try (InputStream in = e.open()) {
+            // uma passada só: comprime e calcula o CRC ao mesmo tempo
+            // (antes cada arquivo era lido duas vezes no aparelho)
+            try (CheckedInputStream in = new CheckedInputStream(e.open(), new CRC32())) {
                 if (w.size <= 8 * 1024 * 1024) {
                     ByteArrayOutputStream buffer = new ByteArrayOutputStream();
                     deflateTo(in, buffer);
@@ -167,8 +169,10 @@ public final class ZipApkWriter {
                     }
                     w.compressedSize = compressedFile.length();
                 }
+                w.crc = in.getChecksum().getValue();
             }
         } else {
+            w.crc = e.crc();
             w.compressedSize = w.size;
         }
 

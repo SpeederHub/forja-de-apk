@@ -73,25 +73,25 @@ final class GradleExporter {
             if (wwwDir != null) {
                 addDirectory(zip, wwwDir, root + "/app/src/main/assets/www");
             }
-            String splashBg = project.splash ? project.splashColor : project.backgroundColor;
+            String windowBg = project.backgroundColor;
             put(zip, root + "/app/src/main/res/values/colors.xml",
                     "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n"
-                            + "    <color name=\"forja_splash_bg\">" + splashBg + "</color>\n"
+                            + "    <color name=\"forja_window_bg\">" + windowBg + "</color>\n"
                             + "</resources>\n");
             put(zip, root + "/app/src/main/res/values/styles.xml",
                     "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n"
                             + "    <style name=\"Theme.Forja\" parent=\"@android:style/Theme.Material.NoActionBar\">\n"
-                            + "        <item name=\"android:windowBackground\">@color/forja_splash_bg</item>\n"
+                            + "        <item name=\"android:windowBackground\">@color/forja_window_bg</item>\n"
                             + "    </style>\n</resources>\n");
             put(zip, root + "/app/src/main/res/values-v31/styles.xml",
                     "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n"
                             + "    <style name=\"Theme.Forja\" parent=\"@android:style/Theme.Material.NoActionBar\">\n"
-                            + "        <item name=\"android:windowBackground\">@color/forja_splash_bg</item>\n"
-                            + "        <item name=\"android:windowSplashScreenBackground\">@color/forja_splash_bg</item>\n"
-                            + "        <item name=\"android:windowSplashScreenAnimatedIcon\">@drawable/forja_splash_icon</item>\n"
+                            + "        <item name=\"android:windowBackground\">@color/forja_window_bg</item>\n"
+                            + "        <item name=\"android:windowSplashScreenBackground\">@color/forja_window_bg</item>\n"
+                            + "        <item name=\"android:windowSplashScreenAnimatedIcon\">@drawable/forja_transparent_icon</item>\n"
                             + "        <item name=\"android:windowSplashScreenIconBackgroundColor\">@android:color/transparent</item>\n"
                             + "    </style>\n</resources>\n");
-            put(zip, root + "/app/src/main/res/drawable/forja_splash_icon.xml",
+            put(zip, root + "/app/src/main/res/drawable/forja_transparent_icon.xml",
                     "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
                             + "<shape xmlns:android=\"http://schemas.android.com/apk/res/android\" android:shape=\"rectangle\">\n"
                             + "    <size android:width=\"108dp\" android:height=\"108dp\" />\n"

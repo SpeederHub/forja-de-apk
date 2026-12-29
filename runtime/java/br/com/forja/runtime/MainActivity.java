@@ -6,8 +6,8 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -45,9 +45,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -77,8 +75,10 @@ public class MainActivity extends Activity {
 
     private JSONObject config;
     private WebView webView;
+    // Capa na cor de fundo sobre o WebView até a página pintar o primeiro
+    // frame: sem ela, o WebView mostra branco enquanto o HTML carrega.
+    private View loadingCover;
     private FrameLayout frame;
-    private View splash;
     private View errorView;
     private TextView errorText;
     private View progressBar;
@@ -87,7 +87,6 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingWebPermission;
     private GeolocationPermissions.Callback pendingGeoCallback;
     private String pendingGeoOrigin;
-    private long splashUntil;
     private long lastBackPress;
     private float stepCount = -1;
     private SensorManager sensorManager;
@@ -95,6 +94,12 @@ public class MainActivity extends Activity {
 
     private String startUrl = "";
     private String entry = "index.html";
+    // Prefixo de versão nas URLs locais (/v7/...): o conteúdo só muda quando
+    // o APK é atualizado, então o WebView pode guardar tudo em cache
+    // "immutable" e reabrir sem reler/reprocessar cada arquivo.
+    private String localPrefix = "";
+    private int lastProgress = -1;
+    private java.util.List<String> blockedCache;
 
     private boolean safeMode;
     private int rendererRestarts;
@@ -104,6 +109,8 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         try {
             config = ReminderReceiver.readConfig(this);
+            int versionCode = config.optInt("versionCode", 0);
+            if (versionCode > 0) localPrefix = "v" + versionCode + "/";
             startUrl = config.optString("startUrl", "");
             entry = config.optString("entry", "index.html");
             safeMode = getSharedPreferences("forja", MODE_PRIVATE)
@@ -120,6 +127,7 @@ public class MainActivity extends Activity {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
 
+        getWindow().setBackgroundDrawable(new ColorDrawable(backgroundColor()));
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(backgroundColor());
@@ -132,15 +140,18 @@ public class MainActivity extends Activity {
         frame = new FrameLayout(this);
         frame.setBackgroundColor(backgroundColor());
         // O WebView nasce depois do primeiro frame: assim a abertura do
-        // sistema sai na hora e, com a abertura desativada, o app abre
-        // direto no fundo dele, sem tela com ícone/logo.
+        // sistema sai na hora e o app abre direto no fundo dele, sem tela
+        // com ícone/logo — não há tela de abertura da Forja.
 
         if (!safeMode && config.optBoolean("progressBar", true)) {
             progressBar = new View(this);
             progressBar.setBackgroundColor(parseColor(
                     config.optString("themeColor", "#5B3DF5"), 0xFF5B3DF5));
-            FrameLayout.LayoutParams progressParams = new FrameLayout.LayoutParams(0, dp(3));
+            FrameLayout.LayoutParams progressParams = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(3));
             progressParams.gravity = Gravity.TOP;
+            progressBar.setPivotX(0);
+            progressBar.setScaleX(0);
             frame.addView(progressBar, progressParams);
         }
 
@@ -148,14 +159,6 @@ public class MainActivity extends Activity {
         if (!safeMode) {
             safeRun(this::buildDrawer);
             safeRun(this::buildPurchaseButton);
-            if (config.optBoolean("splash", true)) {
-                safeRun(() -> {
-                    splash = buildSplash();
-                    frame.addView(splash, matchParent());
-                    splashUntil = System.currentTimeMillis()
-                            + config.optLong("splashMs", 1200);
-                });
-            }
         }
         root.addView(frame, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -179,6 +182,7 @@ public class MainActivity extends Activity {
             webView.setBackgroundColor(backgroundColor());
             if (safeMode) webView.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
             frame.addView(webView, 0, matchParent());
+            showLoadingCover();
             setupWebView();
         } catch (Throwable error) {
             showCrashScreen(error);
@@ -197,8 +201,7 @@ public class MainActivity extends Activity {
                 restored = false;
             }
         }
-        if (restored) hideSplashSoon();
-        else loadStart();
+        if (!restored) loadStart();
     }
 
     /** Recurso opcional nunca derruba o app: se falhar, segue sem ele. */
@@ -370,6 +373,14 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
+        // desempenho: pré-rasteriza fora da tela, renderer com prioridade
+        // máxima e sem efeito de overscroll disputando com o jogo/app
+        safeRun(() -> settings.setOffscreenPreRaster(true));
+        if (Build.VERSION.SDK_INT >= 26) {
+            safeRun(() -> webView.setRendererPriorityPolicy(
+                    WebView.RENDERER_PRIORITY_IMPORTANT, false));
+        }
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         safeRun(() -> settings.setGeolocationEnabled(true));
         settings.setTextZoom(Math.max(50, Math.min(200, config.optInt("textZoom", 100))));
@@ -425,7 +436,7 @@ public class MainActivity extends Activity {
                 try {
                     Uri uri = request.getUrl();
                     if (LOCAL_HOST.equals(uri.getHost())) {
-                        return serveLocalAsset(uri.getPath());
+                        return serveLocalAsset(uri.getPath(), request.getRequestHeaders());
                     }
                 } catch (Throwable ignored) {
                     return notFound(String.valueOf(request.getUrl()));
@@ -471,8 +482,15 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onPageCommitVisible(WebView view, String url) {
+                // primeiro frame da página na tela: a capa sai e o conteúdo
+                // aparece direto, sem o branco do WebView carregando
+                hideLoadingCover();
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
-                hideSplashSoon();
+                hideLoadingCover();
                 updateProgress(0);
                 injectCustomCode();
             }
@@ -481,7 +499,7 @@ public class MainActivity extends Activity {
             public void onReceivedError(WebView view, WebResourceRequest request,
                                         WebResourceError error) {
                 if (request.isForMainFrame()) {
-                    hideSplashNow();
+                    hideLoadingCover();
                     if (config.optBoolean("offlinePage", true)) {
                         showError("Não consegui abrir o conteúdo.\n\n"
                                 + error.getDescription() + " (código " + error.getErrorCode()
@@ -559,17 +577,17 @@ public class MainActivity extends Activity {
     }
 
     private void updateProgress(int percent) {
-        if (progressBar == null) return;
-        int width = percent <= 0 ? 0
-                : Math.round(frame.getWidth() * percent / 100f);
-        FrameLayout.LayoutParams params =
-                (FrameLayout.LayoutParams) progressBar.getLayoutParams();
-        params.width = width;
-        progressBar.setLayoutParams(params);
-        progressBar.bringToFront();
+        if (progressBar == null || percent == lastProgress) return;
+        lastProgress = percent;
+        // scaleX em vez de largura: nenhum relayout durante o carregamento
+        progressBar.setScaleX(Math.max(0, Math.min(100, percent)) / 100f);
+        if (percent > 0) progressBar.bringToFront();
     }
 
     private void setupTouchGestures() {
+        boolean pull = config.optBoolean("pullRefresh", false);
+        boolean edge = config.optBoolean("edgeSwipe", false);
+        if (!pull && !edge) return; // sem gesto ligado, sem listener no toque
         final float[] startX = {0};
         final float[] startY = {0};
         webView.setOnTouchListener((view, event) -> {
@@ -579,7 +597,7 @@ public class MainActivity extends Activity {
             } else if (event.getAction() == MotionEvent.ACTION_UP) {
                 float dx = event.getX() - startX[0];
                 float dy = event.getY() - startY[0];
-                if (config.optBoolean("pullRefresh", true)
+                if (config.optBoolean("pullRefresh", false)
                         && webView.getScrollY() == 0 && dy > dp(110)
                         && Math.abs(dy) > Math.abs(dx) * 1.5f) {
                     toast("Atualizando...");
@@ -599,12 +617,15 @@ public class MainActivity extends Activity {
 
     private boolean isBlocked(String host) {
         if (host == null) return false;
-        String blocked = config.optString("blockedDomains", "");
-        for (String domain : blocked.split("[,\\n]")) {
-            String clean = domain.trim().toLowerCase(Locale.US);
-            if (!clean.isEmpty() && (host.equals(clean) || host.endsWith("." + clean))) {
-                return true;
+        if (blockedCache == null) {
+            blockedCache = new ArrayList<>();
+            for (String domain : config.optString("blockedDomains", "").split("[,\\n]")) {
+                String clean = domain.trim().toLowerCase(Locale.US);
+                if (!clean.isEmpty()) blockedCache.add(clean);
             }
+        }
+        for (String clean : blockedCache) {
+            if (host.equals(clean) || host.endsWith("." + clean)) return true;
         }
         return false;
     }
@@ -642,29 +663,68 @@ public class MainActivity extends Activity {
                 if (path.length() > 0) path.append('/');
                 path.append(Uri.encode(segment));
             }
-            webView.loadUrl("https://" + LOCAL_HOST + "/" + path);
+            webView.loadUrl("https://" + LOCAL_HOST + "/" + localPrefix + path);
         }
     }
 
-    /** Serve assets/www na origem https://forja.local (fetch e módulos funcionam). */
-    private WebResourceResponse serveLocalAsset(String path) {
+    /**
+     * Serve assets/www na origem https://forja.local (fetch e módulos
+     * funcionam), com cache de verdade: URLs com prefixo de versão são
+     * "immutable" (reabrir o app não relê nem reprocessa o conteúdo),
+     * as demais revalidam por ETag (304 sem abrir o arquivo) e mídia
+     * aceita Range para seek sem baixar o arquivo inteiro.
+     */
+    private WebResourceResponse serveLocalAsset(String path,
+                                                Map<String, String> requestHeaders) {
         String clean = path == null ? "" : Uri.decode(path);
         if (clean.startsWith("/")) clean = clean.substring(1);
+        boolean versioned = false;
+        if (!localPrefix.isEmpty() && clean.startsWith(localPrefix)) {
+            clean = clean.substring(localPrefix.length());
+            versioned = true;
+        } else if (clean.matches("v\\d+/.*")) {
+            clean = clean.substring(clean.indexOf('/') + 1);
+        }
         if (clean.isEmpty() || clean.endsWith("/")) clean += "index.html";
         if (clean.contains("..")) return notFound(path);
+
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Access-Control-Allow-Origin", "*");
+        headers.put("Cache-Control", versioned
+                ? "public, max-age=31536000, immutable" : "public, no-cache");
+        headers.put("Accept-Ranges", "bytes");
         try {
             InputStream in = getAssets().open("www/" + clean);
-            Map<String, String> headers = new HashMap<>();
-            headers.put("Access-Control-Allow-Origin", "*");
-            headers.put("Cache-Control", "no-cache");
+            long length = -1;
+            try { length = in.available(); } catch (Exception ignored) {}
+            String etag = "\"forja-" + localPrefix
+                    + Integer.toHexString(clean.hashCode()) + "-" + length + "\"";
+            headers.put("ETag", etag);
+            if (!versioned && requestHeaders != null
+                    && etag.equals(requestHeaders.get("If-None-Match"))) {
+                try { in.close(); } catch (Exception ignored) {}
+                return new WebResourceResponse(mimeOf(clean), "UTF-8", 304,
+                        "Not Modified", headers, new ByteArrayInputStream(new byte[0]));
+            }
+            String range = requestHeaders == null ? null : requestHeaders.get("Range");
+            if (range != null && length > 0) {
+                long[] bounds = parseRange(range, length);
+                if (bounds != null) {
+                    skipFully(in, bounds[0]);
+                    headers.put("Content-Range",
+                            "bytes " + bounds[0] + "-" + bounds[1] + "/" + length);
+                    headers.put("Content-Length", String.valueOf(bounds[1] - bounds[0] + 1));
+                    return new WebResourceResponse(mimeOf(clean), "UTF-8", 206,
+                            "Partial Content", headers, in);
+                }
+            }
+            if (length > 0) headers.put("Content-Length", String.valueOf(length));
             return new WebResourceResponse(mimeOf(clean), "UTF-8", 200, "OK", headers, in);
         } catch (Exception e) {
             // Rota de SPA: sem extensão, devolve a página inicial.
             if (!clean.contains(".")) {
                 try {
                     InputStream in = getAssets().open("www/" + entry);
-                    Map<String, String> headers = new HashMap<>();
-                    headers.put("Access-Control-Allow-Origin", "*");
                     return new WebResourceResponse(
                             "text/html", "UTF-8", 200, "OK", headers, in);
                 } catch (Exception ignored) {
@@ -674,103 +734,82 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** "bytes=inicio-fim" -> [inicio, fim] limitado ao arquivo, ou null. */
+    private static long[] parseRange(String range, long length) {
+        try {
+            String value = range.trim().toLowerCase(Locale.US);
+            if (!value.startsWith("bytes=")) return null;
+            String spec = value.substring(6).split(",")[0].trim();
+            int dash = spec.indexOf('-');
+            if (dash < 0) return null;
+            String startText = spec.substring(0, dash).trim();
+            String endText = spec.substring(dash + 1).trim();
+            long start;
+            long end;
+            if (startText.isEmpty()) {
+                long suffix = Long.parseLong(endText);
+                if (suffix <= 0) return null;
+                start = Math.max(0, length - suffix);
+                end = length - 1;
+            } else {
+                start = Long.parseLong(startText);
+                end = endText.isEmpty() ? length - 1
+                        : Math.min(Long.parseLong(endText), length - 1);
+            }
+            if (start < 0 || start >= length || end < start) return null;
+            return new long[]{start, end};
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static void skipFully(InputStream in, long bytes) throws java.io.IOException {
+        long remaining = bytes;
+        while (remaining > 0) {
+            long skipped = in.skip(remaining);
+            if (skipped <= 0) {
+                if (in.read() < 0) break;
+                skipped = 1;
+            }
+            remaining -= skipped;
+        }
+    }
+
     private WebResourceResponse notFound(String path) {
         String body = "Arquivo não encontrado no app: " + path;
         return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
                 new HashMap<>(), new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)));
     }
 
+    private static final Map<String, String> MIME = new HashMap<>();
+    static {
+        MIME.put("html", "text/html"); MIME.put("htm", "text/html");
+        MIME.put("css", "text/css"); MIME.put("js", "text/javascript");
+        MIME.put("mjs", "text/javascript"); MIME.put("json", "application/json");
+        MIME.put("png", "image/png"); MIME.put("jpg", "image/jpeg");
+        MIME.put("jpeg", "image/jpeg"); MIME.put("gif", "image/gif");
+        MIME.put("svg", "image/svg+xml"); MIME.put("webp", "image/webp");
+        MIME.put("avif", "image/avif"); MIME.put("ico", "image/x-icon");
+        MIME.put("woff2", "font/woff2"); MIME.put("woff", "font/woff");
+        MIME.put("ttf", "font/ttf"); MIME.put("otf", "font/otf");
+        MIME.put("mp4", "video/mp4"); MIME.put("webm", "video/webm");
+        MIME.put("mp3", "audio/mpeg"); MIME.put("wav", "audio/wav");
+        MIME.put("ogg", "audio/ogg"); MIME.put("m4a", "audio/mp4");
+        MIME.put("wasm", "application/wasm"); MIME.put("glb", "model/gltf-binary");
+        MIME.put("gltf", "model/gltf+json"); MIME.put("xml", "application/xml");
+        MIME.put("txt", "text/plain"); MIME.put("pdf", "application/pdf");
+    }
+
     private String mimeOf(String path) {
-        String lower = path.toLowerCase(Locale.US);
-        if (lower.endsWith(".html") || lower.endsWith(".htm")) return "text/html";
-        if (lower.endsWith(".css")) return "text/css";
-        if (lower.endsWith(".js") || lower.endsWith(".mjs")) return "text/javascript";
-        if (lower.endsWith(".json")) return "application/json";
-        if (lower.endsWith(".png")) return "image/png";
-        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
-        if (lower.endsWith(".gif")) return "image/gif";
-        if (lower.endsWith(".svg")) return "image/svg+xml";
-        if (lower.endsWith(".webp")) return "image/webp";
-        if (lower.endsWith(".ico")) return "image/x-icon";
-        if (lower.endsWith(".woff2")) return "font/woff2";
-        if (lower.endsWith(".woff")) return "font/woff";
-        if (lower.endsWith(".ttf")) return "font/ttf";
-        if (lower.endsWith(".otf")) return "font/otf";
-        if (lower.endsWith(".mp4")) return "video/mp4";
-        if (lower.endsWith(".webm")) return "video/webm";
-        if (lower.endsWith(".mp3")) return "audio/mpeg";
-        if (lower.endsWith(".wav")) return "audio/wav";
-        if (lower.endsWith(".ogg")) return "audio/ogg";
-        if (lower.endsWith(".wasm")) return "application/wasm";
-        if (lower.endsWith(".glb")) return "model/gltf-binary";
-        if (lower.endsWith(".gltf")) return "model/gltf+json";
-        if (lower.endsWith(".xml")) return "application/xml";
-        if (lower.endsWith(".txt")) return "text/plain";
-        if (lower.endsWith(".pdf")) return "application/pdf";
+        int dot = path.lastIndexOf('.');
+        if (dot >= 0 && dot < path.length() - 1) {
+            String mime = MIME.get(path.substring(dot + 1).toLowerCase(Locale.US));
+            if (mime != null) return mime;
+        }
         return "application/octet-stream";
     }
 
-    // ---------- splash, erro, menus, banner ----------
-
-    private View buildSplash() {
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setGravity(Gravity.CENTER);
-        layout.setBackgroundColor(parseColor(
-                config.optString("splashColor", "#5B3DF5"), 0xFF5B3DF5));
-        layout.setPadding(dp(32), dp(32), dp(32), dp(32));
-
-        try (InputStream in = getAssets().open("forja/splash.png")) {
-            Bitmap bitmap = BitmapFactory.decodeStream(in);
-            if (bitmap != null) {
-                ImageView image = new ImageView(this);
-                image.setImageBitmap(bitmap);
-                image.setAdjustViewBounds(true);
-                layout.addView(image, new LinearLayout.LayoutParams(dp(150), dp(150)));
-            }
-        } catch (Exception ignored) {
-            TextView initials = new TextView(this);
-            initials.setText(initialsOf(config.optString("appName", "App")));
-            initials.setTextColor(Color.WHITE);
-            initials.setTextSize(44);
-            initials.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-            initials.setGravity(Gravity.CENTER);
-            layout.addView(initials);
-        }
-
-        if (config.optBoolean("splashShowName", true)) {
-            TextView title = new TextView(this);
-            title.setText(config.optString("splashText",
-                    config.optString("appName", "Meu App")));
-            title.setTextColor(Color.WHITE);
-            title.setTextSize(22);
-            title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-            title.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams params = wrapContent();
-            params.topMargin = dp(14);
-            layout.addView(title, params);
-            String author = config.optString("author", "");
-            if (!author.isEmpty()) {
-                TextView authorView = new TextView(this);
-                authorView.setText(author);
-                authorView.setTextColor(0xE6FFFFFF);
-                authorView.setTextSize(14);
-                authorView.setGravity(Gravity.CENTER);
-                LinearLayout.LayoutParams authorParams = wrapContent();
-                authorParams.topMargin = dp(4);
-                layout.addView(authorView, authorParams);
-            }
-        }
-        ProgressBar progress = new ProgressBar(this);
-        if (progress.getIndeterminateDrawable() != null) {
-            progress.getIndeterminateDrawable().setTint(Color.WHITE);
-        }
-        LinearLayout.LayoutParams progressParams =
-                new LinearLayout.LayoutParams(dp(42), dp(42));
-        progressParams.topMargin = dp(26);
-        layout.addView(progress, progressParams);
-        return layout;
-    }
+    // ---------- erro, menus, banner ----------
 
     private void buildErrorView() {
         LinearLayout layout = new LinearLayout(this);
@@ -841,7 +880,8 @@ public class MainActivity extends Activity {
         } else if (target.startsWith("http")) {
             webView.loadUrl(target);
         } else {
-            webView.loadUrl("https://" + LOCAL_HOST + "/" + target.replaceFirst("^/", ""));
+            webView.loadUrl("https://" + LOCAL_HOST + "/" + localPrefix
+                    + target.replaceFirst("^/", ""));
         }
     }
 
@@ -973,17 +1013,25 @@ public class MainActivity extends Activity {
         errorView.bringToFront();
     }
 
-    private void hideSplashSoon() {
-        if (splash == null) return;
-        long wait = Math.max(0, splashUntil - System.currentTimeMillis());
-        new Handler(Looper.getMainLooper()).postDelayed(this::hideSplashNow, wait);
+    private void showLoadingCover() {
+        hideLoadingCover();
+        loadingCover = new View(this);
+        loadingCover.setBackgroundColor(backgroundColor());
+        // logo acima do WebView (índice 0), abaixo de progresso/erro
+        frame.addView(loadingCover, 1, matchParent());
+        final View cover = loadingCover;
+        // rede de segurança: se nenhum callback de pintura chegar, a capa
+        // sai sozinha em vez de esconder o conteúdo para sempre
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (loadingCover == cover) hideLoadingCover();
+        }, 6000);
     }
 
-    private void hideSplashNow() {
-        if (splash != null && splash.getParent() != null) {
-            frame.removeView(splash);
-            splash = null;
+    private void hideLoadingCover() {
+        if (loadingCover != null && loadingCover.getParent() != null) {
+            frame.removeView(loadingCover);
         }
+        loadingCover = null;
     }
 
     // ---------- permissões ----------
@@ -1280,7 +1328,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
-        if (webView != null) safeRun(() -> webView.onPause());
+        if (webView != null) {
+            safeRun(() -> webView.onPause());
+            safeRun(() -> webView.pauseTimers());
+        }
         NfcAdapter adapter = NfcAdapter.getDefaultAdapter(this);
         if (adapter != null) {
             try {
@@ -1294,13 +1345,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (webView != null) safeRun(() -> webView.onResume());
+        if (webView != null) {
+            safeRun(() -> webView.resumeTimers());
+            safeRun(() -> webView.onResume());
+        }
         if (!safeMode) safeRun(this::enableNfc);
     }
 
     private void recoverFromRendererCrash() {
         rendererRestarts++;
-        hideSplashNow();
         if (rendererRestarts > 3) {
             showCrashScreen(new RuntimeException(
                     "O conteúdo é pesado demais para a memória do aparelho "
@@ -1321,6 +1374,7 @@ public class MainActivity extends Activity {
                 webView.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
             }
             frame.addView(webView, 0, matchParent());
+            showLoadingCover();
             setupWebView();
             loadStart();
         } catch (Throwable error) {
@@ -1356,15 +1410,6 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 
-    private static String initialsOf(String name) {
-        StringBuilder out = new StringBuilder();
-        for (String part : name.trim().split("\\s+")) {
-            if (!part.isEmpty() && out.length() < 2) {
-                out.append(Character.toUpperCase(part.charAt(0)));
-            }
-        }
-        return out.length() == 0 ? "A" : out.toString();
-    }
 
     private static int parseColor(String hex, int fallback) {
         try {

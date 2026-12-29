@@ -43,7 +43,7 @@ public class DesktopTest {
         req.versionCode = 42;
         req.orientation = 0; // landscape
         req.configJson = "{\"appName\":\"Lista de Teste\",\"entry\":\"index.html\","
-                + "\"splash\":true,\"splashColor\":\"#00B8A9\",\"splashText\":\"Lista de Teste\"}";
+                + "\"backgroundColor\":\"#05070A\",\"versionCode\":42}";
         req.iconPngs = icons;
         // só internet + vibração devem sobrar no manifesto (etapa 7)
         req.permissions = new java.util.LinkedHashSet<>(java.util.Arrays.asList(
@@ -55,7 +55,7 @@ public class DesktopTest {
         boolAttrs.put("application.allowBackup", false);
         boolAttrs.put("application.hardwareAccelerated", true);
         req.boolAttrs = boolAttrs;
-        req.splashBgArgb = 0xFFFFFFFF; // abertura desligada: fundo branco
+        req.windowBgArgb = 0xFF05070A; // fundo detectado do HTML, sem abertura
         req.signingKey = key;
         req.certificateDer = cert.getEncoded();
         req.publicKeyDer = cert.getPublicKey().getEncoded();
